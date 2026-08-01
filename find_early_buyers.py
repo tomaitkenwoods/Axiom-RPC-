@@ -16,7 +16,7 @@ coverage -- too short to backtest any holding horizon.
 import json
 
 import status
-from helius_client import get_all_transactions, parse_swap
+from helius_client import HeliusAuthError, get_all_transactions, parse_swap
 
 EARLY_BUYER_WINDOW = 30
 MAX_PAGES = 20                    # hard cap on Helius pages per pool
@@ -70,6 +70,10 @@ def run():
                       scan_page=0, scan_window_h=0, scan_txs_fetched=0)
         try:
             activity = process_pool(c["pair_address"], token_mint=c["token_address"])
+        except HeliusAuthError:
+            # a rejected key fails every pool identically; abort the run
+            # instead of producing an empty-but-plausible-looking result
+            raise
         except Exception as e:
             print(f"  FAILED: {e}")
             status.event(f"stage 2: {c['token_symbol']} FAILED: {e}")
