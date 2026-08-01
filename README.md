@@ -10,12 +10,24 @@ unrelated tokens, before the crowd, is the signature worth testing.
 
 ```
 pip install -r requirements.txt
-echo "HELIUS_API_KEY=your_real_key_here" > .env   # .env is gitignored
 python run_pipeline.py
 ```
 
-`python-dotenv` is optional — `helius_client.py` falls back to a minimal
-built-in `.env` parser with the same semantics if the package is missing.
+Before the first run, create a `.env` file (it's gitignored) containing:
+
+```
+HELIUS_API_KEY=your_real_key_here
+```
+
+Any text editor works, or from a shell:
+
+- bash/zsh: `echo "HELIUS_API_KEY=your_key" > .env`
+- PowerShell: `Set-Content .env "HELIUS_API_KEY=your_key"`
+
+The only dependency is `requests`. The `.env` loader is built in and
+tolerates UTF-8/UTF-16 with or without BOM — PowerShell's `>` redirect
+writes UTF-16, which breaks python-dotenv, so this project deliberately
+doesn't use it.
 
 ## Architecture: four stages, each output inspectable on disk
 
