@@ -1,0 +1,98 @@
+# Solana smart-money wallet backtest
+
+Tests a specific hypothesis: do wallets that buy early into **multiple,
+unrelated** Solana memecoin pumps produce a real, cost-covering edge if you
+copy them shortly after — or is this another false signal? One early
+profitable buy is luck; the same wallet doing it repeatedly, across
+unrelated tokens, before the crowd, is the signature worth testing.
+
+## Setup
+
+```
+pip install -r requirements.txt
+echo "HELIUS_API_KEY=your_real_key_here" > .env   # .env is gitignored
+python run_pipeline.py
+```
+
+`python-dotenv` is optional — `helius_client.py` falls back to a minimal
+built-in `.env` parser with the same semantics if the package is missing.
+
+## Architecture: four stages, each output inspectable on disk
+
+Every stage writes its result to `data/*.json` (gitignored) so each step
+can be checked, not just trusted at the end.
+
+| Stage | Script | Output |
+|---|---|---|
+| 1 | `discover_candidates.py` — boosted Solana tokens from DexScreener (both `top` and `latest` boost lists, deduped), filtered to ≥$20k displayed liquidity and ≥+50% 24h move | `data/candidates.json` |
+| 2 | `find_early_buyers.py` — pool trade history via Helius, earliest 30 unique real-notional buyers per pool | `data/pool_activity.json` |
+| 3 | `cross_reference.py` — wallets appearing as early buyers in ≥2 different pools | `data/repeat_wallets.json` |
+| 4 | `backtest.py` — copy each repeat-wallet entry 30s late, hold 15/60/240 min, exit at real executed prices, net of 1.75% round-trip cost | `data/backtest_results.json` |
+
+`verify_schema.py` (stage 0) prints a raw Helius response plus the parsed
+form, so the parsing assumptions can be re-checked any time.
+
+## What live verification against real data changed (2026-08-01)
+
+The Helius Enhanced Transactions schema matched the documented field names
+(`type == "SWAP"`, `tokenTransfers`, `nativeTransfers`, `feePayer`), but
+two semantics differed from the draft parser, both confirmed on live
+transactions — either one would have silently corrupted every downstream
+number:
+
+1. **The SOL leg of AMM swaps moves as wrapped SOL inside
+   `tokenTransfers`.** `nativeTransfers` carries token-account rent
+   (exactly 2,039,280 lamports) and wrap/unwrap shuffles. Summing
+   `nativeTransfers`, as the draft did, produces garbage prices.
+
+2. **Aggregator routes double-count from the user's perspective.** A TITAN
+   sell was observed passing the same wSOL amount through an intermediate
+   account, so summing every transfer touching the fee payer counted the
+   SOL twice. The parser therefore reads both legs from the **pool's**
+   perspective (`parse_swap(tx, pool_address=...)`): token out of pool =
+   buy, token into pool = sell, SOL leg = largest wSOL transfer on the
+   pool side. Router pass-throughs and unwrap tricks can't distort that.
+
+### Tape-painting found on a live "boosted" token
+
+Cross-checking parsed prices against DexScreener exposed why executed
+prices — not displayed prices — are the only usable ground truth here. On
+one boosted candidate, a bot was printing hundreds of ~2-lamport dust
+trades per minute at exactly the DexScreener-displayed price (2.35e-6
+SOL), while real buys and sells both cleared at ~4.4e-8 SOL — **~53x
+lower** — consistent with the pool's actual on-chain reserves. The
+displayed price and liquidity of a boosted token can be fabrications.
+Consequences built into the pipeline:
+
+- backtest prices come only from real executed trades with ≥0.001 SOL
+  notional (`MIN_NOTIONAL_SOL`), so painted dust can't set entry/exit;
+- "early buyer" requires ≥0.01 SOL (`MIN_BUY_SOL`) — a 2-lamport print is
+  tape-painting, not a conviction entry;
+- paging is adaptive (`TARGET_SPAN_HOURS`), because dust spam can compress
+  a fixed page count into seconds of coverage.
+
+## Known limitations (read before trusting any number)
+
+- Helius pages newest-first, so "early buyer" means earliest **within the
+  fetched window** (recorded per pool as `window_start_ts`/`window_end_ts`),
+  not earliest in the token's life.
+- One day's discovery run over a handful of pools is a pilot, not a
+  conclusion. A null result on this sample is honest but weak evidence.
+- `ROUND_TRIP_COST_PCT = 1.75%` reflects Axiom's 0.75–0.95% per-side fee
+  tiers and must be checked against the actual tier; it does not model
+  slippage on size.
+
+## Reporting discipline
+
+- Sample size before headline number.
+- Mean AND median must both be positive — one outlier propping up an
+  average isn't a strategy.
+- Win rate matters as much as size.
+- Report the worst case alongside the average.
+- A clean null is a valid answer; do not loosen filters until something
+  looks positive.
+
+## Deliberately out of scope
+
+No execution, no wallet keys, no live monitoring. This only answers
+whether the idea survives contact with real historical data.
