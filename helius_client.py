@@ -27,23 +27,41 @@ import requests
 
 import status
 
-try:
-    from dotenv import load_dotenv
-except ImportError:  # python-dotenv unavailable: minimal same-semantics fallback
-    def load_dotenv(path=".env"):
-        if not os.path.exists(path):
-            return
-        with open(path) as f:
-            for line in f:
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                key, _, value = line.partition("=")
-                os.environ.setdefault(key.strip(), value.strip())
+def load_dotenv(path=".env"):
+    """Minimal .env loader, deliberately not python-dotenv: it must accept
+    the UTF-16-with-BOM files that PowerShell's `>` redirect writes on
+    Windows, which python-dotenv rejects with UnicodeDecodeError."""
+    if not os.path.exists(path):
+        return
+    with open(path, "rb") as f:
+        raw = f.read()
+    text = ""
+    for enc in ("utf-8-sig", "utf-16", "latin-1"):
+        try:
+            decoded = raw.decode(enc)
+        except UnicodeError:
+            continue
+        # a "successful" decode of the wrong encoding leaves NUL bytes
+        # (e.g. UTF-16 bytes read as UTF-8), which os.environ rejects
+        if "\x00" not in decoded:
+            text = decoded
+            break
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
 
 load_dotenv()
 
-HELIUS_API_KEY = os.environ["HELIUS_API_KEY"]
+HELIUS_API_KEY = os.environ.get("HELIUS_API_KEY")
+if not HELIUS_API_KEY:
+    raise RuntimeError(
+        "HELIUS_API_KEY is not set. Create a .env file next to this script "
+        "containing:  HELIUS_API_KEY=your_key_here  (or set the environment "
+        "variable directly).")
 HELIUS_BASE_URL = "https://api.helius.xyz"
 SOL_MINT = "So11111111111111111111111111111111111111112"
 RENT_EXEMPT_TOKEN_ACCOUNT_LAMPORTS = 2_039_280
