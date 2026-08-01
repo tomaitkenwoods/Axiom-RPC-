@@ -1,6 +1,9 @@
 # Pilot run results — 2026-08-01
 
-One day's discovery run. This is a pilot sample, not a conclusion.
+Two same-day runs. Pilot samples, not conclusions — but the second run
+materially weakens the first run's one hopeful number (see bottom).
+
+## Run 1 (morning)
 
 ## Sample
 
@@ -54,3 +57,36 @@ result). Add a filter that discards candidates whose displayed price
 diverges from real executed prices (the tape-painting signature this
 pipeline already detects) — on this sample that filter alone would have
 avoided most of the losing entries.
+
+---
+
+## Run 2 (same day, ~5h later)
+
+A second discovery pass found 9 candidates (WHEN, LOOP, UNTIE, Cog, :p,
+OMEN, Tilly, dolan, BOGE — dolan and BOGE overlap run 1, so the two runs
+are **not independent samples**). 239 unique early buyers, 6 repeat
+wallets, 39 copy-trade instances:
+
+| Hold | n | mean | median | win rate | worst | best |
+|---|---|---|---|---|---|---|
+| 15 min | 17 | **−7.95%** | **−3.71%** | 18% | −26.96% | +64.30% |
+| 60 min | 11 | +6.08% | **−2.69%** | 45% | −45.29% | +82.82% |
+| 240 min | 11 | +1.43% | **−12.92%** | 45% | −40.04% | +67.49% |
+
+The 240-min horizon — the only bucket that passed mean-AND-median in
+run 1 — collapsed once the sample widened beyond the two tokens that
+drove it: n=5 → 11, mean +32.84% → +1.43%, median +24.71% → −12.92%,
+win rate 80% → 45%, worst −7.99% → −40.04%. The best-case returns are
+unchanged (the same BOGE outliers), which is exactly the signature of a
+few lucky trades propping up an average.
+
+## Updated verdict
+
+With the sample roughly doubled, **no holding horizon passes the
+mean-AND-median-positive test**. The repeat-early-buyer wallet pattern
+remains real and findable, but the evidence now leans toward "no
+copy-trade edge net of costs" for this strategy as specified. Not yet
+conclusive — the runs share a day and two tokens — but the burden of
+proof has shifted: it would take several independent days of positive
+results to reopen the case, and per the discipline above, the filters
+stay exactly as they are while collecting them.
