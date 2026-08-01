@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AXIOM-RPC :: SMART-MONEY CONSOLE</title>
+<style>
+  :root {
+    --bg: #070b08;
+    --panel: #0a0f0c;
+    --border: #1d3324;
+    --ink: #b8e6c2;        /* primary text */
+    --dim: #5f8a6d;        /* secondary text */
+    --faint: #3a5744;      /* recessive chrome */
+    --pos: #39ff88;        /* positive / ok   — always with printed value */
+    --warn: #ffb454;       /* warning         — always with label */
+    --neg: #ff6b6b;        /* negative / err  — always with printed value */
+    --info: #67e8f9;       /* addresses, links */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); }
+  body {
+    font-family: ui-monospace, "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.5; color: var(--ink);
+    padding: 10px; min-height: 100vh; position: relative;
+  }
+  /* CRT scanlines — decorative only, near-invisible so text stays crisp */
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.13) 0 1px, transparent 1px 3px);
+  }
+  a { color: var(--info); text-decoration: none; }
+
+  header {
+    display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline;
+    border: 1px solid var(--border); background: var(--panel);
+    padding: 8px 12px; margin-bottom: 10px;
+  }
+  header h1 { font-size: 14px; font-weight: 700; letter-spacing: .08em; color: var(--pos);
+              text-shadow: 0 0 8px rgba(57,255,136,.35); }
+  header .meta { color: var(--dim); }
+  header .spacer { flex: 1; }
+  .led { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+         margin-right: 5px; vertical-align: baseline; }
+  .led.ok    { background: var(--pos);  box-shadow: 0 0 6px var(--pos); }
+  .led.warn  { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+  .led.err   { background: var(--neg);  box-shadow: 0 0 6px var(--neg); }
+  select {
+    background: var(--bg); color: var(--ink); border: 1px solid var(--border);
+    font: inherit; padding: 0 4px;
+  }
+
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 10px; }
+  .panel {
+    border: 1px solid var(--border); background: var(--panel);
+    padding: 0 0 8px 0; overflow: hidden; min-width: 0;
+  }
+  .panel > h2 {
+    font-size: 12px; font-weight: 700; letter-spacing: .1em; color: var(--dim);
+    border-bottom: 1px solid var(--border); padding: 5px 10px; margin-bottom: 8px;
+    background: rgba(29,51,36,.25);
+  }
+  .panel > h2 .tag { float: right; font-weight: 400; color: var(--faint); }
+  .panel .body { padding: 0 10px; overflow-x: auto; }
+
+  .c12 { grid-column: span 12; } .c8 { grid-column: span 8; }
+  .c7 { grid-column: span 7; }  .c6 { grid-column: span 6; }
+  .c5 { grid-column: span 5; }  .c4 { grid-column: span 4; }
+  @media (max-width: 1100px) { .c8,.c7,.c6,.c5,.c4 { grid-column: span 12; } }
+
+  table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+  th { color: var(--faint); text-align: left; font-weight: 400; padding: 0 14px 2px 0;
+       border-bottom: 1px solid var(--border); }
+  td { padding: 1px 14px 1px 0; color: var(--ink); }
+  td.num, th.num { text-align: right; }
+  .dim   { color: var(--dim); }
+  .faint { color: var(--faint); }
+  .pos   { color: var(--pos); }
+  .warn  { color: var(--warn); }
+  .neg   { color: var(--neg); }
+  .info  { color: var(--info); }
+
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 0 14px; }
+  .kv dt { color: var(--faint); }
+  .kv dd { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .stages { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .stage {
+    border: 1px solid var(--border); color: var(--faint);
+    padding: 2px 10px; letter-spacing: .05em;
+  }
+  .stage.active { border-color: var(--pos); color: var(--pos);
+                  box-shadow: 0 0 6px rgba(57,255,136,.25); }
+  .stage.done { color: var(--dim); border-color: var(--dim); }
+
+  .activity { margin: 6px 0; }
+  .cursor { display: inline-block; width: 7px; height: 13px; background: var(--pos);
+            vertical-align: text-bottom; animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .progress { height: 6px; border: 1px solid var(--border); margin: 4px 0 8px; }
+  .progress i { display: block; height: 100%; background: var(--pos); opacity: .7; }
+
+  /* diverging return bars: side-of-baseline + signed label carry polarity */
+  .bars .row { display: grid; grid-template-columns: 150px 1fr 76px; gap: 8px;
+               align-items: center; }
+  .bars .lbl { color: var(--dim); overflow: hidden; text-overflow: ellipsis;
+               white-space: nowrap; }
+  .bars .track { position: relative; height: 10px; }
+  .bars .track::before { content: ""; position: absolute; left: 50%; top: -2px;
+                         bottom: -2px; width: 1px; background: var(--faint); }
+  .bars .bar { position: absolute; top: 1px; height: 8px; border-radius: 2px; }
+  .bars .bar.p { left: 50%; background: var(--pos); opacity: .85; }
+  .bars .bar.n { right: 50%; background: var(--neg); opacity: .85; }
+  .bars .val { text-align: right; }
+
+  #log { max-height: 300px; overflow-y: auto; }
+  #log div { white-space: nowrap; }
+  #log .ts { color: var(--faint); margin-right: 8px; }
+
+  .empty { color: var(--faint); padding: 4px 0 8px; }
+  footer { color: var(--faint); margin-top: 10px; padding: 0 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AXIOM-RPC :: SMART-MONEY CONSOLE</h1>
+  <span class="meta">UTC <span id="clock">--:--:--</span></span>
+  <span class="meta">UPTIME <span id="uptime">0s</span></span>
+  <span class="spacer"></span>
+  <span class="meta"><span id="linkled" class="led err"></span>LINK <span id="link">CONNECTING</span></span>
+  <span class="meta">RTT <span id="rtt">--</span>ms</span>
+  <span class="meta">POLL
+    <select id="rate">
+      <option value="1000">1.0s</option>
+      <option value="2000" selected>2.0s</option>
+      <option value="5000">5.0s</option>
+      <option value="10000">10s</option>
+      <option value="0">PAUSED</option>
+    </select>
+    <span id="countdown" class="faint"></span>
+  </span>
+</header>
+
+<div class="grid">
+
+  <section class="panel c8">
+    <h2>PIPELINE <span class="tag" id="runmeta"></span></h2>
+    <div class="body">
+      <div class="stages" id="stages"></div>
+      <div class="activity">&gt; <span id="activity">awaiting data</span> <span class="cursor"></span></div>
+      <div class="progress" id="scanprog" hidden><i id="scanbar" style="width:0%"></i></div>
+      <dl class="kv" id="scaninfo"></dl>
+    </div>
+  </section>
+
+  <section class="panel c4">
+    <h2>TELEMETRY</h2>
+    <div class="body"><dl class="kv" id="telemetry"></dl></div>
+  </section>
+
+  <section class="panel c5">
+    <h2>SOURCES / FILTERS <span class="tag">where it looks</span></h2>
+    <div class="body"><dl class="kv" id="sources"></dl></div>
+  </section>
+
+  <section class="panel c7">
+    <h2>CANDIDATES <span class="tag">stage 1 output</span></h2>
+    <div class="body" id="candidates"></div>
+  </section>
+
+  <section class="panel c7">
+    <h2>POOL SCANS <span class="tag">stage 2 output</span></h2>
+    <div class="body" id="pools"></div>
+  </section>
+
+  <section class="panel c5">
+    <h2>REPEAT WALLETS <span class="tag">stage 3 output</span></h2>
+    <div class="body" id="wallets"></div>
+  </section>
+
+  <section class="panel c6">
+    <h2>BACKTEST <span class="tag" id="btmeta"></span></h2>
+    <div class="body" id="backtest"></div>
+  </section>
+
+  <section class="panel c6">
+    <h2>NET RETURN PER INSTANCE <span class="tag">− left · + right</span></h2>
+    <div class="body bars" id="instbars"></div>
+  </section>
+
+  <section class="panel c12">
+    <h2>EVENT LOG</h2>
+    <div class="body" id="log"></div>
+  </section>
+
+</div>
+
+<footer>read-only console · no execution, no wallet keys · data source: data/*.json written by run_pipeline.py</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const addr = (a, n = 4) => a ? `${a.slice(0, n)}…${a.slice(-n)}` : "—";
+const pct = x => (x >= 0 ? "+" : "") + x.toFixed(2) + "%";
+const cls = x => x > 0 ? "pos" : x < 0 ? "neg" : "dim";
+const utc = ts => ts ? new Date(ts * 1000).toISOString().slice(11, 19) : "—";
+const age = s => s == null ? "—"
+  : s < 60 ? `${s.toFixed(0)}s` : s < 3600 ? `${(s / 60).toFixed(1)}m` : `${(s / 3600).toFixed(1)}h`;
+const kb = b => b == null ? "—" : b < 1024 ? `${b}B` : b < 1048576 ? `${(b/1024).toFixed(1)}K` : `${(b/1048576).toFixed(2)}M`;
+const kv = pairs => pairs.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("");
+
+const t0 = Date.now();
+let fails = 0, nextPoll = 0, timer = null;
+
+function setLink(state) {           // ok | warn | err, always with text label
+  $("linkled").className = "led " + state;
+  $("link").textContent = state === "ok" ? "ONLINE" : state === "warn" ? "STALE" : "OFFLINE";
+  $("link").className = state === "ok" ? "pos" : state === "warn" ? "warn" : "neg";
+}
+
+const STAGE_NAMES = ["1 DISCOVER", "2 POOL SCAN", "3 XREF", "4 BACKTEST"];
+
+function render(d) {
+  const st = d.status || {};
+  const now = d.server_time;
+
+  // pipeline stages
+  const cur = st.stage || 0;
+  $("stages").innerHTML = STAGE_NAMES.map((n, i) => {
+    const num = i + 1;
+    const c = st.run_active && num === cur ? "active" : num <= cur ? "done" : "";
+    return `<span class="stage ${c}">[${esc(n)}]</span>`;
+  }).join("");
+
+  const hb = st.updated_at ? now - st.updated_at : null;
+  $("runmeta").textContent = st.run_active
+    ? `RUN ACTIVE · started ${utc(st.run_started_at)}Z · heartbeat ${age(hb)} ago`
+    : st.run_finished_at
+      ? `IDLE · last run finished ${utc(st.run_finished_at)}Z (${age(now - st.run_finished_at)} ago)`
+      : "IDLE · no run recorded";
+  $("activity").textContent = st.activity || "awaiting data";
+
+  // scan detail + page progress
+  const scan = [];
+  if (st.scan_symbol) scan.push(["TARGET SYMBOL", `<span class="info">${esc(st.scan_symbol)}</span>`]);
+  if (st.scan_target) scan.push(["TARGET ADDR", `<span class="info" title="${esc(st.scan_target)}">${esc(st.scan_target)}</span>`]);
+  if (st.scan_source) scan.push(["ENDPOINT", esc(st.scan_source)]);
+  if (st.scan_page) scan.push(["PAGE", `${st.scan_page}/${st.scan_pages_max ?? "?"} · ${st.scan_txs_fetched ?? 0} txs · window ${st.scan_window_h ?? 0}h`]);
+  $("scaninfo").innerHTML = kv(scan);
+  const showProg = st.run_active && st.scan_page && st.scan_pages_max;
+  $("scanprog").hidden = !showProg;
+  if (showProg) $("scanbar").style.width = (100 * st.scan_page / st.scan_pages_max) + "%";
+
+  // telemetry
+  const c = st.counters || {};
+  $("telemetry").innerHTML = kv([
+    ["HELIUS CALLS", c.helius_calls ?? 0],
+    ["HELIUS 429 RETRY", c.helius_429_retries
+        ? `<span class="warn">${c.helius_429_retries} RATE-LIMITED</span>` : 0],
+    ["DEXSCREENER CALLS", c.dexscreener_calls ?? 0],
+    ["LAST HELIUS ADDR", st.last_helius_address
+        ? `<span class="info">${esc(addr(st.last_helius_address, 6))}</span>` : "—"],
+    ["HEARTBEAT AGE", esc(age(hb))],
+    ...Object.entries(d.files || {}).map(([name, f]) =>
+      [name.replace(".json", ""), f ? `${kb(f.size)} · ${esc(age(now - f.mtime))} old`
+                                    : '<span class="faint">absent</span>']),
+  ]);
+
+  // sources / filters
+  const cfg = d.config || {}, dc = cfg.discovery || {}, sc = cfg.scan || {}, bt = cfg.backtest || {};
+  $("sources").innerHTML = kv([
+    ...(dc.sources || []).map((u, i) => [i === 0 ? "DISCOVERY" : "", esc(u.replace("https://", ""))]),
+    ["SCAN", esc(sc.source || "—")],
+    ["FILTER liq", dc.min_liquidity_usd ? `≥ $${dc.min_liquidity_usd.toLocaleString()}` : "—"],
+    ["FILTER 24h move", dc.min_price_change_h24 ? `≥ +${dc.min_price_change_h24}%` : "—"],
+    ["EARLY WINDOW", sc.early_buyer_window ? `first ${sc.early_buyer_window} buyers ≥ ${sc.min_buy_sol} SOL` : "—"],
+    ["PAGING", sc.max_pages ? `≤ ${sc.max_pages} pages · target span ${sc.target_span_hours}h` : "—"],
+    ["COPY MODEL", bt.lag_seconds != null
+        ? `${bt.lag_seconds}s lag · hold ${(bt.hold_windows_minutes || []).join("/")}m · cost ${bt.round_trip_cost_pct}%` : "—"],
+  ]);
+
+  // candidates
+  $("candidates").innerHTML = d.candidates.length ? `<table>
+    <tr><th>SYM</th><th>DEX</th><th class="num">LIQ USD</th><th class="num">24H</th><th>PAIR</th><th>DISPLAYED PX</th></tr>
+    ${d.candidates.map(x => `<tr>
+      <td>${esc(x.token_symbol)}</td><td class="dim">${esc(x.dex_id)}</td>
+      <td class="num">$${(x.liquidity_usd || 0).toLocaleString(undefined, {maximumFractionDigits: 0})}</td>
+      <td class="num ${cls(x.price_change_h24)}">${pct(x.price_change_h24 || 0)}</td>
+      <td class="info" title="${esc(x.pair_address)}">${esc(addr(x.pair_address))}</td>
+      <td class="dim">${x.price_native ? Number(x.price_native).toExponential(2) + " SOL" : "—"}</td>
+    </tr>`).join("")}</table>` : `<div class="empty">no candidates yet — run stage 1</div>`;
+
+  // pool scans
+  $("pools").innerHTML = d.pools.length ? `<table>
+    <tr><th>SYM</th><th class="num">TXS</th><th class="num">SWAPS</th><th class="num">REAL</th>
+        <th class="num">DUST</th><th class="num">B/S</th><th class="num">WINDOW</th>
+        <th class="num">EARLY</th><th>LAST REAL PX</th></tr>
+    ${d.pools.map(p => {
+      const w = p.window_end_ts && p.window_start_ts ? (p.window_end_ts - p.window_start_ts) / 3600 : 0;
+      const dustHeavy = p.n_swaps > 0 && p.n_dust / p.n_swaps > 0.5;
+      return `<tr>
+        <td>${esc(p.token_symbol)}</td>
+        <td class="num dim">${p.n_raw_txs}</td><td class="num">${p.n_swaps}</td>
+        <td class="num">${p.n_real}</td>
+        <td class="num ${dustHeavy ? "warn" : "dim"}">${p.n_dust}${dustHeavy ? " ⚠" : ""}</td>
+        <td class="num dim">${p.buys}/${p.sells}</td>
+        <td class="num">${w.toFixed(1)}h</td><td class="num">${p.early_buyers}</td>
+        <td class="dim">${p.last_real_price ? p.last_real_price.toExponential(2) : "—"}</td>
+      </tr>`;
+    }).join("")}</table>
+    <div class="faint">⚠ = &gt;50% dust prints (&lt;0.001 SOL) — tape-painting suspect</div>`
+    : `<div class="empty">no pool scans yet — run stage 2</div>`;
+
+  // repeat wallets
+  $("wallets").innerHTML = d.repeat_wallets.length ? `<table>
+    <tr><th>WALLET</th><th class="num">POOLS</th><th>ENTRIES (SOL)</th></tr>
+    ${d.repeat_wallets.map(w => `<tr>
+      <td class="info" title="${esc(w.wallet)}">${esc(addr(w.wallet, 5))}</td>
+      <td class="num">${w.n_pools}</td>
+      <td class="dim">${w.entries.map(e =>
+          `${esc(e.token_symbol)}(${(e.sol_amount || 0).toFixed(2)})`).join(" ")}</td>
+    </tr>`).join("")}</table>` : `<div class="empty">no repeat wallets yet — run stage 3</div>`;
+
+  // backtest summary
+  const b = d.backtest;
+  $("btmeta").textContent = b.n ? `${b.n} instances · net of ${bt.round_trip_cost_pct ?? "?"}% cost` : "";
+  $("backtest").innerHTML = b.summary.length ? `<table>
+    <tr><th>HOLD</th><th class="num">N</th><th class="num">MEAN</th><th class="num">MEDIAN</th>
+        <th class="num">WIN</th><th class="num">WORST</th><th class="num">BEST</th></tr>
+    ${b.summary.map(s => `<tr>
+      <td>${s.hold}m</td><td class="num">${s.n}</td>
+      <td class="num ${cls(s.mean)}">${pct(s.mean)}</td>
+      <td class="num ${cls(s.median)}">${pct(s.median)}</td>
+      <td class="num">${s.win_rate.toFixed(0)}%</td>
+      <td class="num ${cls(s.worst)}">${pct(s.worst)}</td>
+      <td class="num ${cls(s.best)}">${pct(s.best)}</td>
+    </tr>`).join("")}</table>
+    <div class="faint">investable requires mean AND median &gt; 0 at adequate n — see RESULTS.md</div>`
+    : `<div class="empty">no backtest yet — run stage 4</div>`;
+
+  // per-instance diverging bars (sorted, capped scale)
+  const inst = [...b.instances].sort((x, y) => y.net_return_pct - x.net_return_pct);
+  const maxAbs = Math.max(10, ...inst.map(r => Math.abs(r.net_return_pct)));
+  $("instbars").innerHTML = inst.length ? inst.map(r => {
+    const w = Math.min(50, Math.abs(r.net_return_pct) / maxAbs * 50);
+    return `<div class="row">
+      <span class="lbl">${esc(r.token_symbol)} ${esc(addr(r.wallet, 3))} ${r.hold_minutes}m</span>
+      <span class="track"><i class="bar ${r.net_return_pct >= 0 ? "p" : "n"}" style="width:${w}%"></i></span>
+      <span class="val ${cls(r.net_return_pct)}">${pct(r.net_return_pct)}</span>
+    </div>`;
+  }).join("") : `<div class="empty">no instances yet</div>`;
+
+  // event log, newest first
+  const ev = [...(st.events || [])].reverse();
+  $("log").innerHTML = ev.length ? ev.map(e =>
+    `<div><span class="ts">${utc(e.ts)}Z</span>${esc(e.msg)}</div>`).join("")
+    : `<div class="empty">no events yet</div>`;
+
+  // link health: fetch worked; warn if a run claims active but heartbeat is old
+  setLink(st.run_active && hb != null && hb > 30 ? "warn" : "ok");
+}
+
+async function poll() {
+  const t = performance.now();
+  try {
+    const r = await fetch("/api/state", {cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json());
+    $("rtt").textContent = (performance.now() - t).toFixed(0);
+    fails = 0;
+  } catch (e) {
+    if (++fails >= 2) setLink("err");
+  }
+}
+
+function arm() {
+  clearTimeout(timer);
+  const rate = +$("rate").value;
+  if (!rate) { $("countdown").textContent = ""; return; }
+  nextPoll = Date.now() + rate;
+  timer = setTimeout(async () => { await poll(); arm(); }, rate);
+}
+$("rate").addEventListener("change", arm);
+
+setInterval(() => {
+  $("clock").textContent = new Date().toISOString().slice(11, 19);
+  $("uptime").textContent = age((Date.now() - t0) / 1000);
+  const rate = +$("rate").value;
+  $("countdown").textContent = rate ? `next ${Math.max(0, (nextPoll - Date.now()) / 1000).toFixed(1)}s` : "· paused";
+}, 250);
+
+poll().then(arm);
+</script>
+</body>
+</html>

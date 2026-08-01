@@ -32,6 +32,32 @@ can be checked, not just trusted at the end.
 `verify_schema.py` (stage 0) prints a raw Helius response plus the parsed
 form, so the parsing assumptions can be re-checked any time.
 
+## Live dashboard
+
+```
+python dashboard.py            # http://127.0.0.1:8787 (or: python dashboard.py <port>)
+python run_pipeline.py         # in another terminal
+```
+
+`dashboard.py` is a stdlib-only local server rendering a terminal-themed
+console (`dashboard.html`) over the pipeline's on-disk state. Stages
+heartbeat their progress into `data/status.json` via `status.py`; the
+console polls `/api/state` (selectable 1s/2s/5s/10s/paused) and shows:
+
+- **Pipeline** — active stage, live activity line, current scan target
+  (symbol + pool address + endpoint), page progress and window span;
+- **Telemetry** — Helius/DexScreener call counts, 429 retries, heartbeat
+  age, size and age of every `data/*.json`;
+- **Sources / filters** — the exact endpoints scanned and every threshold,
+  imported from the stage modules so the panel can't drift from the code;
+- **Stage outputs** — candidates, per-pool scan stats (with a ⚠ flag when
+  >50% of a pool's prints are sub-0.001-SOL dust — the tape-painting
+  signature), repeat wallets, backtest summary, per-instance net returns,
+  and the run event log.
+
+Read-only: the dashboard only renders `data/*.json`; it never calls
+external APIs or triggers runs.
+
 ## What live verification against real data changed (2026-08-01)
 
 The Helius Enhanced Transactions schema matched the documented field names

@@ -8,6 +8,8 @@ external candle feed. Net out realistic round-trip costs.
 import json
 import statistics as stats
 
+import status
+
 ROUND_TRIP_COST_PCT = 1.75   # Axiom fee tiers run 0.75-0.95% per side -- CHECK against your actual tier
 LAG_SECONDS = 30             # realistic time to notice + copy a wallet's entry
 HOLD_WINDOWS_MINUTES = [15, 60, 240]
@@ -28,6 +30,8 @@ def price_after(swaps, entry_ts, lag_seconds, hold_minutes):
 
 
 def run():
+    status.update(stage=4, stage_name="backtest",
+                  activity="computing copy-trade returns")
     with open("data/repeat_wallets.json") as f:
         repeat_wallets = json.load(f)
     with open("data/pool_activity.json") as f:
@@ -55,6 +59,8 @@ def run():
 
     if not results:
         print("No backtestable trades -- widen the candidate sample before concluding anything.")
+        status.update(activity="stage 4 done: no backtestable trades")
+        status.event("stage 4 done: no backtestable trades")
         return
 
     print(f"{len(results)} copy-trade instances (cost assumption: {ROUND_TRIP_COST_PCT}% round trip)\n")
@@ -70,6 +76,8 @@ def run():
 
     with open("data/backtest_results.json", "w") as f:
         json.dump(results, f, indent=2)
+    status.update(activity=f"stage 4 done: {len(results)} instances")
+    status.event(f"stage 4 done: {len(results)} copy-trade instances")
     return results
 
 

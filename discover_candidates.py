@@ -10,6 +10,8 @@ import time
 
 import requests
 
+import status
+
 DATA_DIR = "data"
 os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -29,6 +31,7 @@ MAX_CANDIDATES = 15            # keep Helius call volume manageable on a free ti
 def fetch_boosted_solana_tokens():
     seen, boosted = set(), []
     for url in BOOSTS_URLS:
+        status.counter("dexscreener_calls")
         resp = requests.get(url, timeout=20)
         resp.raise_for_status()
         for b in resp.json():
@@ -41,6 +44,7 @@ def fetch_boosted_solana_tokens():
 
 def fetch_pair_data(chain_id, token_address):
     url = PAIRS_URL_TMPL.format(chain=chain_id, token=token_address)
+    status.counter("dexscreener_calls")
     resp = requests.get(url, timeout=20)
     if resp.status_code != 200:
         return None
@@ -51,11 +55,20 @@ def fetch_pair_data(chain_id, token_address):
 
 
 def discover():
+    status.update(stage=1, stage_name="discover",
+                  activity="fetching DexScreener boost lists",
+                  scan_target=None, scan_symbol=None)
+    status.event("stage 1: discovery started")
     candidates = []
-    for b in fetch_boosted_solana_tokens():
+    boosted = fetch_boosted_solana_tokens()
+    status.event(f"stage 1: {len(boosted)} unique boosted solana tokens")
+    for i, b in enumerate(boosted):
         token_address = b.get("tokenAddress")
         if not token_address:
             continue
+        status.update(activity=f"screening boosted token {i + 1}/{len(boosted)}",
+                      scan_target=token_address,
+                      scan_source="dexscreener token-pairs")
         pair = fetch_pair_data("solana", token_address)
         time.sleep(0.25)
         if not pair:
@@ -79,6 +92,8 @@ def discover():
     with open(f"{DATA_DIR}/candidates.json", "w") as f:
         json.dump(candidates, f, indent=2)
     print(f"Saved {len(candidates)} candidates")
+    status.update(activity=f"stage 1 done: {len(candidates)} candidates")
+    status.event(f"stage 1 done: {len(candidates)} candidates passed filters")
     return candidates
 
 

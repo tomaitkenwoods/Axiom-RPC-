@@ -25,6 +25,8 @@ import time
 
 import requests
 
+import status
+
 try:
     from dotenv import load_dotenv
 except ImportError:  # python-dotenv unavailable: minimal same-semantics fallback
@@ -52,11 +54,14 @@ def get_address_transactions(address, limit=100, before=None, max_retries=3):
     params = {"api-key": HELIUS_API_KEY, "limit": limit}
     if before:
         params["before"] = before
+    status.counter("helius_calls")
+    status.update(last_helius_address=address)
     for attempt in range(max_retries):
         resp = requests.get(url, params=params, timeout=30)
         if resp.status_code == 200:
             return resp.json()
         if resp.status_code == 429:
+            status.counter("helius_429_retries")
             time.sleep(2 ** attempt)
             continue
         raise RuntimeError(f"Helius error {resp.status_code}: {resp.text[:500]}")
@@ -69,16 +74,19 @@ def get_all_transactions(address, max_pages=5, page_size=100, target_span_second
     spam can pack hundreds of transactions into seconds, so a fixed page count
     alone can yield a window too short to backtest any holding horizon."""
     all_txs, before = [], None
-    for _ in range(max_pages):
+    for page in range(max_pages):
         batch = get_address_transactions(address, limit=page_size, before=before)
         if not batch:
             break
         all_txs.extend(batch)
         before = batch[-1].get("signature")
-        if target_span_seconds is not None:
-            stamps = [t.get("timestamp") for t in all_txs if t.get("timestamp")]
-            if stamps and max(stamps) - min(stamps) >= target_span_seconds:
-                break
+        stamps = [t.get("timestamp") for t in all_txs if t.get("timestamp")]
+        span = (max(stamps) - min(stamps)) if stamps else 0
+        status.update(scan_page=page + 1, scan_pages_max=max_pages,
+                      scan_window_h=round(span / 3600, 2),
+                      scan_txs_fetched=len(all_txs))
+        if target_span_seconds is not None and span >= target_span_seconds:
+            break
         time.sleep(0.3)
     return all_txs
 

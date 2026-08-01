@@ -15,6 +15,7 @@ coverage -- too short to backtest any holding horizon.
 """
 import json
 
+import status
 from helius_client import get_all_transactions, parse_swap
 
 EARLY_BUYER_WINDOW = 30
@@ -57,21 +58,32 @@ def process_pool(pair_address, token_mint=None, max_pages=MAX_PAGES):
 def run():
     with open("data/candidates.json") as f:
         candidates = json.load(f)
+    status.update(stage=2, stage_name="early_buyers")
+    status.event(f"stage 2: pulling trade history for {len(candidates)} pools")
     results = []
     for c in candidates:
         print(f"Pulling {c['token_symbol']} ({c['pair_address']})...")
+        status.update(activity=f"scanning pool {c['token_symbol']}",
+                      scan_target=c["pair_address"],
+                      scan_symbol=c["token_symbol"],
+                      scan_source="helius v0/addresses/{pool}/transactions",
+                      scan_page=0, scan_window_h=0, scan_txs_fetched=0)
         try:
             activity = process_pool(c["pair_address"], token_mint=c["token_address"])
         except Exception as e:
             print(f"  FAILED: {e}")
+            status.event(f"stage 2: {c['token_symbol']} FAILED: {e}")
             continue
         activity["token_symbol"] = c["token_symbol"]
         results.append(activity)
         hours = ((activity["window_end_ts"] or 0) - (activity["window_start_ts"] or 0)) / 3600
         print(f"  {activity['n_raw_txs']} raw txs -> {len(activity['all_swaps_chronological'])} swaps "
               f"over {hours:.1f}h, {len(activity['early_buyers'])} early buyers")
+        status.event(f"stage 2: {c['token_symbol']}: {activity['n_raw_txs']} txs, "
+                     f"{hours:.1f}h window, {len(activity['early_buyers'])} early buyers")
     with open("data/pool_activity.json", "w") as f:
         json.dump(results, f, indent=2)
+    status.update(activity=f"stage 2 done: {len(results)} pools scanned")
     return results
 
 
