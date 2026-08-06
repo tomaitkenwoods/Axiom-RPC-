@@ -57,11 +57,15 @@ def load_dotenv(path=".env"):
 load_dotenv()
 
 HELIUS_API_KEY = os.environ.get("HELIUS_API_KEY")
-if not HELIUS_API_KEY:
+if not HELIUS_API_KEY or "your_real_key" in HELIUS_API_KEY:
     raise RuntimeError(
-        "HELIUS_API_KEY is not set. Create a .env file next to this script "
-        "containing:  HELIUS_API_KEY=your_key_here  (or set the environment "
-        "variable directly).")
+        "HELIUS_API_KEY is not set (or still the placeholder). Get a free "
+        "key at https://dashboard.helius.dev, then put it in a .env file "
+        "next to this script:  HELIUS_API_KEY=<your key>")
+
+
+class HeliusAuthError(RuntimeError):
+    """The API key was rejected -- no point continuing with other pools."""
 HELIUS_BASE_URL = "https://api.helius.xyz"
 SOL_MINT = "So11111111111111111111111111111111111111112"
 RENT_EXEMPT_TOKEN_ACCOUNT_LAMPORTS = 2_039_280
@@ -82,6 +86,11 @@ def get_address_transactions(address, limit=100, before=None, max_retries=3):
             status.counter("helius_429_retries")
             time.sleep(2 ** attempt)
             continue
+        if resp.status_code in (401, 403):
+            raise HeliusAuthError(
+                f"Helius rejected the API key (HTTP {resp.status_code}). "
+                "Check that .env contains your real key from "
+                "https://dashboard.helius.dev")
         raise RuntimeError(f"Helius error {resp.status_code}: {resp.text[:500]}")
     raise RuntimeError(f"Rate-limited repeatedly for {address}")
 
