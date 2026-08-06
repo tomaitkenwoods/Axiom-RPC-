@@ -80,13 +80,78 @@ win rate 80% → 45%, worst −7.99% → −40.04%. The best-case returns are
 unchanged (the same BOGE outliers), which is exactly the signature of a
 few lucky trades propping up an average.
 
-## Updated verdict
+## Interim verdict after run 2
 
-With the sample roughly doubled, **no holding horizon passes the
-mean-AND-median-positive test**. The repeat-early-buyer wallet pattern
-remains real and findable, but the evidence now leans toward "no
-copy-trade edge net of costs" for this strategy as specified. Not yet
-conclusive — the runs share a day and two tokens — but the burden of
-proof has shifted: it would take several independent days of positive
-results to reopen the case, and per the discipline above, the filters
-stay exactly as they are while collecting them.
+With the sample roughly doubled, no holding horizon passes the
+mean-AND-median-positive test. Not yet conclusive — the runs share a day
+and two tokens — so the test needed a genuinely independent replication.
+
+---
+
+## Run 3 (2026-08-06, independent replication)
+
+Run on a different machine, on a later day, and — critically — on a
+**completely disjoint token set**: OMOJI, まる, PEEKO, WIZCAT, 2027,
+CASHCAT, DYSON. No overlap with any token in runs 1–2, so this is the
+first clean out-of-sample test. 199 unique early buyers, 6 repeat
+wallets, 47 copy-trade instances:
+
+| Hold | n | mean | median | win rate | worst | best |
+|---|---|---|---|---|---|---|
+| 15 min | 17 | **−6.79%** | **−1.25%** | 41% | −39.30% | +35.76% |
+| 60 min | 17 | **−1.62%** | +6.88% | 71% | −51.74% | +48.44% |
+| 240 min | 13 | **−5.79%** | **−0.41%** | 46% | **−96.14%** | +73.02% |
+
+All three horizons fail on mean. Two features matter more than the
+headline numbers:
+
+**The 60-min bucket is a trap.** A 71% win rate with a *negative* mean is
+severe negative skew — many small wins funding occasional −50% losses.
+It is the exact mirror of run 1's failure mode (positive mean propped by
+a few outliers), and it is why the mean-AND-median rule is stated as an
+AND. Either statistic alone would have passed a bad strategy here.
+
+**The tail got worse every time the sample grew.** Worst-case return by
+run: −7.99% → −40.04% → **−96.14%**. That last one is a near-total loss
+on a single position. A strategy whose downside keeps deepening as you
+observe more of it has an unmeasured tail, not a small one.
+
+## Final verdict: clean null
+
+| Hold | pooled n | pooled mean | group A (runs 1+2, shared tokens) | group B (run 3, independent) |
+|---|---|---|---|---|
+| 15 min | 46 | −5.02% | −3.98% | −6.79% |
+| 60 min | 37 | +5.47% | +11.49% | −1.62% |
+| 240 min | 29 | +3.61% | +11.25% | −5.79% |
+
+Across 112 copy-trade instances in three runs, **exactly one bucket in
+one run ever passed the mean-AND-median-positive test** (run 1, 240 min,
+n=5) — and it failed both later replications. Every positive pooled mean
+that remains is carried entirely by group A, whose two runs share a day
+and two tokens; the independent group is negative at all three horizons.
+
+**The hypothesis is not supported.** Wallets that buy early into multiple
+unrelated Solana memecoin pumps are real and findable (5–6 repeat wallets
+per run, consistently), but copying them 30 seconds later produced no
+cost-covering edge at any tested horizon. Same discipline that killed the
+AVAX spread: this is a null, reported as a null, with the filters
+untouched.
+
+### What is NOT claimed
+
+- Not "copy-trading never works" — only this specific signal, entry rule,
+  lag, and horizon set, on boosted-token candidates.
+- Not a statement about faster reaction times. A 30s lag was assumed;
+  sub-second copying is a different (and unmeasured) strategy.
+- Three runs is a real test, not a definitive one. But the burden of
+  proof has flipped: the null is now the default, and reopening the case
+  needs positive out-of-sample results, not looser filters.
+
+### If pursued further
+
+The one lead worth following is not a parameter tweak but the
+tape-painting signature this pipeline already detects: in run 1 the
+losses concentrated in pools whose displayed price diverged from real
+executed prices. Filtering candidates on *price integrity* before
+committing capital is a different hypothesis from "follow smart wallets,"
+and it is the one the data actually pointed at.
