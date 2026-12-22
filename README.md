@@ -1,10 +1,43 @@
-# Solana smart-money wallet backtest
+# Solana "smart money" copy-trading backtest
 
-Tests a specific hypothesis: do wallets that buy early into **multiple,
-unrelated** Solana memecoin pumps produce a real, cost-covering edge if you
-copy them shortly after — or is this another false signal? One early
-profitable buy is luck; the same wallet doing it repeatedly, across
-unrelated tokens, before the crowd, is the signature worth testing.
+**A test of a popular trading idea: find the wallets that buy early into
+several unrelated Solana memecoin pumps, then copy them. On the evidence so
+far, copying them does not reliably pay.**
+
+## In plain terms
+
+One early, profitable buy is luck. The same wallet doing it across unrelated
+tokens, before the crowd, looks like skill. This project checks whether that
+pattern exists and, separately, whether following it makes money after costs.
+
+What it does, in four steps that each save their output so they can be checked:
+
+1. Finds tokens that have just pumped.
+2. Pulls each token's real trade history and lists its earliest genuine buyers.
+3. Keeps the wallets that were early in two or more different tokens.
+4. Backtests copying each of those entries 30 seconds late, at real executed
+   prices, after a 1.75% round-trip cost.
+
+What it found, from two pilot runs on 1 August 2026 ([RESULTS.md](RESULTS.md)):
+
+- **The pattern exists.** Repeat early buyers with real position sizes show up
+  in the data.
+- **Copying them is unproven.** In the first run, one holding period looked
+  strongly profitable on five trades. When the second run widened the sample
+  to eleven, its average return fell from +32.8% to +1.4% and its median from
+  +24.7% to -12.9%.
+- **Most of the apparent profit came from two tokens.** Remove the best trade
+  and the averages turn negative.
+
+These are pilot samples, not conclusions. RESULTS.md says what a proper test
+would need: 30 or more copy trades across 10 or more independent tokens, with
+the filters left exactly as they are.
+
+Built with Claude Code as the coding assistant.
+
+---
+
+# Technical detail
 
 ## Setup
 
