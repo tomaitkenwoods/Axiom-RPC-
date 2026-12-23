@@ -1,8 +1,8 @@
 # Solana "smart money" copy-trading backtest
 
 **A test of a popular trading idea: find the wallets that buy early into
-several unrelated Solana memecoin pumps, then copy them. On the evidence so
-far, copying them does not reliably pay.**
+several unrelated Solana memecoin pumps, then copy them. Across three runs and
+112 copied trades, copying them did not pay.**
 
 ## In plain terms
 
@@ -18,20 +18,21 @@ What it does, in four steps that each save their output so they can be checked:
 4. Backtests copying each of those entries 30 seconds late, at real executed
    prices, after a 1.75% round-trip cost.
 
-What it found, from two pilot runs on 1 August 2026 ([RESULTS.md](RESULTS.md)):
+What it found, from three runs in August 2026 ([RESULTS.md](RESULTS.md)):
 
-- **The pattern exists.** Repeat early buyers with real position sizes show up
-  in the data.
-- **Copying them is unproven.** In the first run, one holding period looked
-  strongly profitable on five trades. When the second run widened the sample
-  to eleven, its average return fell from +32.8% to +1.4% and its median from
-  +24.7% to -12.9%.
-- **Most of the apparent profit came from two tokens.** Remove the best trade
-  and the averages turn negative.
+- **The pattern exists.** Five or six repeat early buyers turned up in every
+  run.
+- **Copying them did not pay.** The third run used a different day and
+  entirely different tokens. It lost money on average at all three holding
+  periods tested: 15, 60 and 240 minutes.
+- **The early promise did not survive.** In the first run, one holding period
+  looked strongly profitable on five trades. It failed in both later runs.
+- **The downside grew with the sample.** The worst single trade was -8% in the
+  first run, -40% in the second and -96% in the third.
 
-These are pilot samples, not conclusions. RESULTS.md says what a proper test
-would need: 30 or more copy trades across 10 or more independent tokens, with
-the filters left exactly as they are.
+The verdict in RESULTS.md is a null: no edge after costs. It covers this
+signal, this entry rule and a 30-second delay only. It is not a claim that
+copy-trading never works.
 
 Built with Claude Code as the coding assistant.
 
